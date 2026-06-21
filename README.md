@@ -72,6 +72,39 @@ Visit https://Xonor13.github.io to access the current Cursed Island script packa
 
 ---
 
+## 🖥️ PC App – Control Center
+
+A central desktop app (the "Steuerzentrale") lives in the `pcapp/` package. From
+one place it lets you **control everything** in the toolkit and **create &
+manage further repositories**. It uses only the Python standard library (no
+extra installs) and ships with both a GUI and a headless CLI.
+
+**Features**
+- **Dashboard:** toggle every toolkit module on/off (agility, survivability,
+  auto-decipher, AI hints, scenario simulation, auto-collect). State persists.
+- **Settings:** switch UI language (English, Deutsch, Espanol, Francais).
+- **Repositories:** list, create, and manage GitHub repos via the GitHub API.
+
+**Run it**
+
+```bash
+# Desktop GUI (needs Python with Tkinter)
+python run.py
+
+# Headless CLI (works anywhere)
+python run.py --cli modules                 # list modules
+python run.py --cli modules --enable-all    # turn everything on
+python run.py --cli repos                    # list your repos
+python run.py --cli repos --create my-repo   # create a private repo
+python run.py --cli config --set-language de
+```
+
+Repository management reads a GitHub personal access token from the
+`GITHUB_TOKEN` environment variable. Run the tests with
+`python -m unittest discover -s tests`.
+
+---
+
 ## 💡 Getting Started
 
 1. **Prerequisites**  
