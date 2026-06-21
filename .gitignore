@@ -2,3 +2,4 @@ __pycache__/
 *.pyc
 .cursed_island/
 tests/_tmp_config.json
+pc-remote/config.json
