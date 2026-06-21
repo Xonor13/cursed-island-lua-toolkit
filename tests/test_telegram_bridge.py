@@ -25,10 +25,24 @@ class ParseTests(unittest.TestCase):
 
 class HandleTests(unittest.TestCase):
     def setUp(self):
-        self.config = {"allow_shell": False, "project_dir": "."}
+        # Claude forwarding disabled so free-text tests don't shell out.
+        self.config = {
+            "allow_shell": False,
+            "project_dir": ".",
+            "claude": {"enabled": False},
+        }
 
     def test_help(self):
         self.assertIn("/open", bridge.handle("/help", self.config))
+
+    def test_free_text_goes_to_claude(self):
+        # With forwarding disabled we get the disabled hint, proving routing.
+        self.assertIn("deaktiviert", bridge.handle("öffne OneNote bitte", self.config))
+
+    def test_new_resets_session(self):
+        bridge._runtime["claude_started"] = True
+        self.assertIn("Neue", bridge.handle("/new", self.config))
+        self.assertFalse(bridge._runtime["claude_started"])
 
     def test_apps_lists_onenote(self):
         self.assertIn("onenote", bridge.handle("/apps", self.config))

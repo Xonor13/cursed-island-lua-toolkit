@@ -51,7 +51,18 @@ def load_config() -> Dict[str, Any]:
     data["owner_id"] = str(owner)
     data.setdefault("allow_shell", False)
     data.setdefault("project_dir", str(Path(__file__).resolve().parent.parent))
+    # Free-text messages are forwarded to a locally installed Claude Code CLI,
+    # so the phone becomes a chat interface to Claude on your PC.
+    claude = data.setdefault("claude", {})
+    claude.setdefault("enabled", True)
+    # acceptEdits = autonomous edits but still safe; bypassPermissions = no
+    # prompts at all (powerful but risky — see README).
+    claude.setdefault("permission_mode", "acceptEdits")
     return data
+
+
+# Runtime state that lives for the duration of the process (not persisted).
+_runtime: Dict[str, Any] = {"claude_started": False}
 
 
 # ---------------------------------------------------------------------------
@@ -92,24 +103,42 @@ def parse_command(text: str) -> Tuple[str, str]:
 
 
 HELP_TEXT = (
-    "Befehle:\n"
+    "📱 Steuere deinen PC vom Handy.\n\n"
+    "Einfach lostippen (freier Text) → geht direkt an Claude Code auf dem PC.\n"
+    "Beispiel: \"öffne OneNote und leg eine Notiz Einkaufsliste an\"\n\n"
+    "Schnellbefehle:\n"
     "/help — diese Hilfe\n"
     "/apps — verfügbare Programme\n"
     "/open <app> — Programm öffnen (z. B. /open onenote)\n"
     "/test — Projekt-Tests laufen lassen\n"
     "/pull — git pull im Projektordner\n"
     "/status — Systeminfo\n"
+    "/new — neue Claude-Unterhaltung beginnen\n"
+    "/claude <text> — explizit an Claude Code senden\n"
     "/sh <befehl> — beliebiger Shell-Befehl (nur wenn in config aktiviert)"
 )
 
 
 def handle(text: str, config: Dict[str, Any]) -> str:
     """Pure command handler: returns the reply text. Executes side effects."""
+    stripped = text.strip()
+    # Free text (no leading slash) goes straight to local Claude Code so the
+    # phone can drive "everything".
+    if stripped and not stripped.startswith("/"):
+        return _run_claude(stripped, config)
+
     cmd, arg = parse_command(text)
     project_dir = config.get("project_dir", ".")
 
     if cmd in ("", "help", "start"):
         return HELP_TEXT
+    if cmd == "claude":
+        if not arg:
+            return "Verwendung: /claude <text>"
+        return _run_claude(arg, config)
+    if cmd == "new":
+        _runtime["claude_started"] = False
+        return "🆕 Neue Claude-Unterhaltung. Schreib einfach, was ich tun soll."
     if cmd == "apps":
         return "Verfügbare Programme:\n" + "\n".join(list_apps())
     if cmd == "status":
@@ -144,6 +173,45 @@ def _open_app(name: str) -> str:
         return f"✅ {key} geöffnet."
     except OSError as exc:
         return f"Fehler beim Öffnen von {key}: {exc}"
+
+
+def _run_claude(prompt: str, config: Dict[str, Any]) -> str:
+    """Forward a free-text message to the locally installed Claude Code CLI.
+
+    The phone effectively chats with Claude Code running on the PC, which can
+    do anything its permissions allow (open apps, edit code, run commands).
+    Conversation continuity is kept with --continue across messages.
+    """
+    claude_cfg = config.get("claude", {})
+    if not claude_cfg.get("enabled", True):
+        return "Claude-Weiterleitung ist deaktiviert (config.json -> claude.enabled)."
+
+    project_dir = config.get("project_dir", ".")
+    mode = claude_cfg.get("permission_mode", "acceptEdits")
+
+    argv = ["claude", "-p", prompt, "--output-format", "text", "--permission-mode", mode]
+    # Continue the same conversation after the first successful turn.
+    if _runtime.get("claude_started"):
+        argv.append("--continue")
+
+    try:
+        result = subprocess.run(  # noqa: S603 (fixed argv; prompt is a single arg)
+            argv, cwd=project_dir, capture_output=True, text=True, timeout=900
+        )
+    except FileNotFoundError:
+        return (
+            "❌ 'claude' wurde nicht gefunden. Installiere Claude Code lokal "
+            "und melde dich an (claude login), dann erneut versuchen."
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return f"Fehler: {exc}"
+
+    if result.returncode == 0:
+        _runtime["claude_started"] = True
+        out = result.stdout.strip()
+        return (out[-3500:] if len(out) > 3500 else out) or "(Claude: keine Ausgabe)"
+    err = (result.stderr or result.stdout).strip()
+    return f"(Claude exit {result.returncode})\n{err[-3000:]}"
 
 
 def _run(argv: List[str], *, cwd: str) -> str:
