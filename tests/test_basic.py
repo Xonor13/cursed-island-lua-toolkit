@@ -76,10 +76,16 @@ class I18nTests(unittest.TestCase):
 
 class RepoManagerTests(unittest.TestCase):
     def test_requires_token(self):
-        manager = RepoManager(token="")
-        self.assertFalse(manager.authenticated)
-        with self.assertRaises(RepoManagerError):
-            manager.list_repos()
+        # Ensure no ambient token leaks in from the environment.
+        saved = os.environ.pop("GITHUB_TOKEN", None)
+        try:
+            manager = RepoManager(token="")
+            self.assertFalse(manager.authenticated)
+            with self.assertRaises(RepoManagerError):
+                manager.list_repos()
+        finally:
+            if saved is not None:
+                os.environ["GITHUB_TOKEN"] = saved
 
     def test_create_validates_name(self):
         manager = RepoManager(token="fake")
