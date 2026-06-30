@@ -78,6 +78,10 @@ _WINDOWS_APPS = {
     "notepad": ["cmd", "/c", "start", "", "notepad"],
     "calc": ["cmd", "/c", "start", "", "calc"],
     "explorer": ["cmd", "/c", "start", "", "explorer"],
+    "browser": ["cmd", "/c", "start", "", "https://www.google.com"],
+    "chrome": ["cmd", "/c", "start", "", "chrome"],
+    "edge": ["cmd", "/c", "start", "", "msedge"],
+    "firefox": ["cmd", "/c", "start", "", "firefox"],
 }
 
 
